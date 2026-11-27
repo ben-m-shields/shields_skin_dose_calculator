@@ -102,11 +102,22 @@ sdm_mesh <- function(phantom) {
 # which on a portrait page draws each body TALLER than the old 2x2 did while using little more than half the
 # page height - so Figure 2 and the Discussion now share a page. `ncol = 2` reproduces the old 2x2 exactly
 # for anyone who wants the familiar layout.
+#
+# THE HORIZONTAL AXIS IS NOT FREE - GET ITS SIGN WRONG AND THE PANEL IS A MIRROR IMAGE. It was wrong for the
+# Posterior/Anterior pair, so those panels came out with the patient's left and right swapped, on a figure
+# whose whole purpose is to send someone to a place on a patient's skin. Screen-up is +x (head) for every
+# panel and `depth` points TOWARD the camera, so the projection is a rotation rather than a reflection exactly
+# when screen-right x screen-up = depth. The phantom's +z is POSTERIOR (the toes point to -z, and it is the
+# side calculate_IE() flattens onto the table) and +y is the patient's LEFT (ICRP 145's own +x), so:
+# Posterior (depth +z) -> right = -y; Anterior (depth -z) -> right = +y. The patient's RIGHT side is seen
+# from -y (the engine puts a LAO +90 source - beam entering the patient's right - at -y): Right lateral
+# (depth -y) -> right = -z; Left lateral (depth +y) -> right = +z. The two lateral CAPTIONS were swapped
+# until Nov 2026 - "Right lateral" showed the patient's left side. Matches MIRI's skin_dose_map.R.
 SDM_VIEWS <- list(
-  list(name = "Posterior",     h = function(V)  V[, "y"], depth = function(V)  V[, "z"]),
-  list(name = "Right lateral", h = function(V)  V[, "z"], depth = function(V)  V[, "y"]),
-  list(name = "Left lateral",  h = function(V) -V[, "z"], depth = function(V) -V[, "y"]),
-  list(name = "Anterior",      h = function(V) -V[, "y"], depth = function(V) -V[, "z"]))
+  list(name = "Posterior",     h = function(V) -V[, "y"], depth = function(V)  V[, "z"]),
+  list(name = "Right lateral", h = function(V) -V[, "z"], depth = function(V) -V[, "y"]),
+  list(name = "Left lateral",  h = function(V)  V[, "z"], depth = function(V)  V[, "y"]),
+  list(name = "Anterior",      h = function(V)  V[, "y"], depth = function(V) -V[, "z"]))
 
 # --- The renderer -----------------------------------------------------------------------------------
 # Writes a PNG and returns its path. The image's ASPECT is derived from the content, and the pixel height

@@ -206,8 +206,14 @@ do_math <- function(RDSR,
   d$radius <- d$Distance_Source_to_Isocenter/1000 # Dist Source to the C-arm Isocenter (m)
   d$TLongInc <- (d$Table_Longitudinal_Position+d$Table_Longitudinal_home_position)/1000 # Table longitudinal increment
   d$TLatInc <- (d$Table_Lateral_Position+d$Table_Lateral_home_position)/1000 # Table lateral increment
-  d$THeightInc <- ifelse(Manufacturer == "Philips" | Manufacturer == "Philips Medical Systems", (Height_Of_System-d$Table_Height_Position+d$Table_height_home_position)/1000,
-                         (d$Table_Height_Position+d$Table_height_home_position)/1000) # Table vertical displacement (m)
+  # Table vertical displacement (m), PER EVENT. Chosen with if(), not ifelse(): the manufacturer is one value for the
+  # whole study, and ifelse() returns a result as long as its condition, so it kept only the first event's height
+  # and recycled it to every event - wrong whenever the couch moved during the procedure.
+  if (Manufacturer[1] %in% c("Philips", "Philips Medical Systems")) {
+    d$THeightInc <- (Height_Of_System-d$Table_Height_Position+d$Table_height_home_position)/1000
+  } else {
+    d$THeightInc <- (d$Table_Height_Position+d$Table_height_home_position)/1000
+  }
   
   d$dh <- dh # Horiz dist from patient origin to the head of table
   d$TL <- TL # Table Length
