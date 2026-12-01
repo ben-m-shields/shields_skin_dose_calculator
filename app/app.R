@@ -596,12 +596,21 @@ server <- function(input, output, session) {
   
   system_config <- eventReactive(input$import_config, {
     path <- input$import_config$datapath
-    if (tolower(tools::file_ext(path)) == "rds") return(readRDS(path)) # older configs were saved as .rds
-    csv <- read.csv(path, encoding = "UTF-8", stringsAsFactors = FALSE)
-    config <- as.list(setNames(as.numeric(csv$value), csv$parameter))
-    # the DAP tables are stored one cell per row in column order, so fill them back by position
-    for (m in c("DAPerrorA", "DAPerrorB")) {
-      config[[m]] <- matrix(as.numeric(csv$value[csv$parameter == m]), 7, 8, dimnames = dimnames(input[[m]]))
+    dap <- c("DAPerrorA", "DAPerrorB")
+    if (tolower(tools::file_ext(input$import_config$name)) == "rds") {
+      # older versions saved configs as .rds: a named list with the DAP tables as character matrices
+      config <- readRDS(path)
+      config[dap] <- lapply(config[dap], function(v) if (!is.null(v)) as.numeric(v))
+    } else {
+      csv <- read.csv(path, encoding = "UTF-8", stringsAsFactors = FALSE)
+      single <- !csv$parameter %in% dap
+      config <- as.list(setNames(as.numeric(csv$value[single]), csv$parameter[single]))
+      # the DAP tables are stored one cell per row in column order, so fill them back by position
+      config[dap] <- lapply(dap, function(m) if (any(csv$parameter == m)) as.numeric(csv$value[csv$parameter == m]))
+    }
+    for (m in dap) {
+      if (length(config[[m]]) == 56) config[[m]] <- matrix(config[[m]], 7, 8, dimnames = dimnames(input[[m]]))
+      else config[[m]] <- NULL
     }
     config
   })
@@ -612,8 +621,9 @@ server <- function(input, output, session) {
     updateNumericInput(session, "Table_Lateral_home_position", value = system_config()[["Table_Lateral_home_position"]])
     updateNumericInput(session, "Table_Longitudinal_home_position", value = system_config()[["Table_Longitudinal_home_position"]])
     updateNumericInput(session, "Table_height_home_position", value = system_config()[["Table_height_home_position"]])
-    updateMatrixInput(session, "DAPerrorA", value = system_config()[["DAPerrorA"]])
-    updateMatrixInput(session, "DAPerrorB", value = system_config()[["DAPerrorB"]])
+    for (m in c("DAPerrorA", "DAPerrorB")) {
+      if (!is.null(system_config()[[m]])) updateMatrixInput(session, m, value = system_config()[[m]])
+    }
     updateNumericInput(session, "hs_length", value = system_config()[["hs_length"]])
     updateNumericInput(session, "hs_width", value = system_config()[["hs_width"]])
   })
