@@ -78,12 +78,29 @@ def read_RDSR_irradiation_events(filename):
           df.at[index, "Distance_Source_to_Detector"] = irr_event['distance_source_to_detector'].value[0]
         except:
           df.at[index, "Distance_Source_to_Detector"] = float("nan")
+        # An event can carry several filters (Philips lists e.g. 1 mm Al and 0.4 mm Cu, in either order). The BSF and TTF
+        # tables are indexed by COPPER thickness, so sum the copper filters and ignore the rest: taking the first filter
+        # read 1 mm Al as 1 mm Cu whenever aluminium came first. No copper filter = 0 mm Cu; no filter data at all = NaN.
+        cu_mm, materials, have_filter = 0.0, [], False
         try:
-            df.at[index, "X-Ray_Filter_Thickness_Minimum"] = irr_event['x-ray_filters', 'x-ray_filter_thickness_minimum'].value[0]
-            df.at[index, "X-Ray_Filter_Material"] = irr_event['x-ray_filters', 'x-ray_filter_material'].value
+            filters = irr_event.get_all('x-ray_filters')
         except:
-            df.at[index, "X-Ray_Filter_Thickness_Minimum"] = float("nan")
-            df.at[index, "X-Ray_Filter_Material"] = "Not provided in RDSR"
+            filters = []
+        for flt in filters:
+            try:
+                material = str(flt['x-ray_filter_material'].value)
+            except:
+                continue
+            materials.append(material)
+            try:
+                thickness = float(flt['x-ray_filter_thickness_minimum'].value[0])
+            except:
+                continue
+            have_filter = True
+            if 'copper' in material.lower():
+                cu_mm += thickness
+        df.at[index, "X-Ray_Filter_Thickness_Minimum"] = cu_mm if have_filter else float("nan")
+        df.at[index, "X-Ray_Filter_Material"] = " + ".join(sorted(set(materials))) if materials else "Not provided in RDSR"
         try:
             df.at[index, "Positioner_Primary_End_Angle"] = irr_event['positioner_primary_end_angle'].value[0]
             df.at[index, "Positioner_Secondary_End_Angle"] = irr_event['positioner_secondary_end_angle'].value[0]
