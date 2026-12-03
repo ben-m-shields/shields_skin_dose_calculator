@@ -716,7 +716,18 @@ server <- function(input, output, session) {
   
   patient_phantom <- reactive(select(patient_phantom_df()[[1]], x,	y,	z,	i,	j,	k,	cumulative_skin_dose))
   
-  d <- eventReactive(input$calculate_PSD, do_math(RDSR(),
+  d <- eventReactive(input$calculate_PSD, {
+    # stop here with a pop up rather than crashing when no phantom has been chosen
+    new_estimation <- input$input_phantom == "New skin dose estimation"
+    if ((new_estimation && !isTruthy(input$patient_phantom)) ||
+        (!new_estimation && !isTruthy(input$previous_phantom))) {
+      showModal(modalDialog(title = "No patient phantom selected",
+                            if (new_estimation) "Please select a patient phantom before calculating the skin dose."
+                            else "Please upload a previous skin dose estimation (.rds) before calculating the skin dose.",
+                            easyClose = TRUE))
+      req(FALSE)
+    }
+    do_math(RDSR(),
                                                   study_details()$Manufacturer[1],
                                                   study_details()$Height_Of_System[1],
                                                   input$Table_Lateral_home_position,
@@ -730,7 +741,7 @@ server <- function(input, output, session) {
                                                   input$DAPerrorB,
                                                   input$hs_length,
                                                   input$hs_width,
-                                                  input$hr_type))
+                                                  input$hr_type)})
   
   output$d = DT::renderDataTable(d())
   
